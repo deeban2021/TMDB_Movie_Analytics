@@ -1,0 +1,117 @@
+{
+  "schema_creation": {
+    "create_schema_sql": [
+      "CREATE DATABASE IF NOT EXISTS movie_db;"
+    ],
+    "use_schema_sql": [
+      "USE movie_db;"
+    ]
+  },
+  "genres": {
+    "file_name": "genres.csv",
+    "table_name": "genres",
+    "create_table_sql": [
+      "CREATE TABLE IF NOT EXISTS genres (",
+      "    genre_id INT PRIMARY KEY,",
+      "    genre_name VARCHAR(50)",
+      ");"
+    ],
+    "insert_sql": "INSERT IGNORE INTO genres (genre_id, genre_name) VALUES (%s, %s)"
+  },
+  "movies": {
+    "file_name": "movies.csv",
+    "table_name": "movies",
+    "create_table_sql": [
+      "CREATE TABLE IF NOT EXISTS movies (",
+      "    movie_id INT PRIMARY KEY,",
+      "    title VARCHAR(255),",
+      "    original_language VARCHAR(10),",
+      "    release_date DATE,",
+      "    runtime INT,",
+      "    budget BIGINT,",
+      "    revenue BIGINT,",
+      "    popularity FLOAT,",
+      "    vote_average FLOAT,",
+      "    vote_count INT,",
+      "    status VARCHAR(50),",
+      "    overview TEXT",
+      ");"
+    ],
+    "insert_sql": "INSERT IGNORE INTO movies (movie_id, title, original_language, release_date, runtime, budget, revenue, popularity, vote_average, vote_count, status, overview) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)"
+  },
+  "movie_genres": {
+    "file_name": "movie_genres.csv",
+    "table_name": "movie_genres",
+    "create_table_sql": [
+      "CREATE TABLE IF NOT EXISTS movie_genres (",
+      "    movie_id INT NOT NULL,",
+      "    genre_id INT NOT NULL,",
+      "    CONSTRAINT fk_movie_genres_movie",
+      "        FOREIGN KEY (movie_id) REFERENCES movies(movie_id),",
+      "    CONSTRAINT fk_movie_genres_genre",
+      "        FOREIGN KEY (genre_id) REFERENCES genres(genre_id)",
+      ");"
+    ],
+    "insert_sql": "INSERT IGNORE INTO movie_genres (movie_id, genre_id) VALUES (%s, %s)"
+  },
+  "cast": {
+    "file_name": "cast.csv",
+    "table_name": "cast",
+    "create_table_sql": [
+      "CREATE TABLE IF NOT EXISTS cast (",
+      "    cast_row_id INT AUTO_INCREMENT PRIMARY KEY,",
+      "    movie_id INT NOT NULL,",
+      "    person_id INT,",
+      "    actor_name VARCHAR(255),",
+      "    character_name VARCHAR(255),",
+      "    cast_order INT,",
+      "    CONSTRAINT fk_cast_movie",
+      "        FOREIGN KEY (movie_id) REFERENCES movies(movie_id)",
+      ");"
+    ],
+    "insert_sql": "INSERT IGNORE INTO cast (movie_id, person_id, actor_name, character_name, cast_order) VALUES (%s, %s, %s, %s, %s)"
+  },
+  "crew": {
+    "file_name": "crew.csv",
+    "table_name": "crew",
+    "create_table_sql": [
+      "CREATE TABLE IF NOT EXISTS crew (",
+      "    crew_row_id INT AUTO_INCREMENT PRIMARY KEY,",
+      "    movie_id INT NOT NULL,",
+      "    person_id INT,",
+      "    person_name VARCHAR(255),",
+      "    job VARCHAR(100),",
+      "    department VARCHAR(100),",
+      "    CONSTRAINT fk_crew_movie",
+      "        FOREIGN KEY (movie_id) REFERENCES movies(movie_id)",
+      ");"
+    ],
+    "insert_sql": "INSERT IGNORE INTO crew (movie_id, person_id, person_name, job, department) VALUES (%s, %s, %s, %s, %s)"
+  },
+  "movie_keywords": {
+    "file_name": "movie_keywords.csv",
+    "table_name": "movie_keywords",
+    "create_table_sql": [
+      "CREATE TABLE IF NOT EXISTS movie_keywords (",
+      "    movie_id INT NOT NULL,",
+      "    keyword_id INT,",
+      "    keyword_name VARCHAR(100),",
+      "    CONSTRAINT fk_movie_keywords_movie",
+      "        FOREIGN KEY (movie_id) REFERENCES movies(movie_id)",
+      ");"
+    ],
+    "insert_sql": "INSERT IGNORE INTO movie_keywords (movie_id, keyword_id, keyword_name) VALUES (%s, %s, %s)"
+  },
+  "saved_queries": {
+    "1. Action movies released after 2015": "SELECT DISTINCT m.title, m.release_date\nFROM movies AS m\nJOIN movie_genres AS mg ON m.movie_id = mg.movie_id\nJOIN genres AS g ON mg.genre_id = g.genre_id\nWHERE g.genre_name = 'Action'\n  AND m.release_date > '2015-12-31'\nORDER BY m.release_date DESC",
+    "2. Top 10 highest-grossing movies by genre": "SELECT\n    m.title,\n    m.revenue,\n    GROUP_CONCAT(DISTINCT g.genre_name ORDER BY g.genre_name SEPARATOR ', ') AS genres\nFROM movies AS m\nJOIN movie_genres AS mg ON m.movie_id = mg.movie_id\nJOIN genres AS g ON mg.genre_id = g.genre_id\nWHERE m.revenue > 0\nGROUP BY m.movie_id, m.title, m.revenue\nORDER BY m.revenue DESC\nLIMIT 10",
+    "3. Average budget and revenue by genre": "SELECT\n    g.genre_name,\n    ROUND(AVG(m.budget), 2) AS average_budget,\n    ROUND(AVG(m.revenue), 2) AS average_revenue\nFROM genres AS g\nJOIN movie_genres AS mg ON g.genre_id = mg.genre_id\nJOIN movies AS m ON mg.movie_id = m.movie_id\nWHERE m.budget > 0 AND m.revenue > 0\nGROUP BY g.genre_id, g.genre_name\nORDER BY average_revenue DESC",
+    "4. Top 10 actors by movie appearances": "SELECT\n    actor_name,\n    COUNT(DISTINCT movie_id) AS movie_count\nFROM `cast`\nGROUP BY person_id, actor_name\nORDER BY movie_count DESC\nLIMIT 10",
+    "5. Directors with more than 3 movies": "SELECT\n    person_name AS director_name,\n    COUNT(DISTINCT movie_id) AS movie_count\nFROM crew\nWHERE job = 'Director'\nGROUP BY person_id, person_name\nHAVING COUNT(DISTINCT movie_id) > 3\nORDER BY movie_count DESC",
+    "6. Top 10 most frequent keywords": "SELECT keyword_name, COUNT(*) AS usage_count\nFROM movie_keywords\nGROUP BY keyword_id, keyword_name\nORDER BY usage_count DESC\nLIMIT 10",
+    "7. Above-average budget, below-average revenue": "SELECT title, budget, revenue\nFROM movies\nWHERE budget > (\n    SELECT AVG(budget) FROM movies WHERE budget > 0\n)\n  AND revenue < (\n    SELECT AVG(revenue) FROM movies WHERE revenue > 0\n)\nORDER BY budget DESC",
+    "8. Actors in Christopher Nolan movies": "SELECT\n    c.actor_name,\n    COUNT(DISTINCT c.movie_id) AS movie_count\nFROM `cast` AS c\nJOIN crew AS cr ON c.movie_id = cr.movie_id\nWHERE cr.job = 'Director'\n  AND cr.person_name = 'Christopher Nolan'\nGROUP BY c.person_id, c.actor_name\nORDER BY movie_count DESC, c.actor_name",
+    "9. Highest-rated genre with at least 20 movies": "SELECT\n    g.genre_name,\n    COUNT(DISTINCT m.movie_id) AS movie_count,\n    ROUND(AVG(m.vote_average), 2) AS average_rating\nFROM genres AS g\nJOIN movie_genres AS mg ON g.genre_id = mg.genre_id\nJOIN movies AS m ON mg.movie_id = m.movie_id\nGROUP BY g.genre_id, g.genre_name\nHAVING COUNT(DISTINCT m.movie_id) >= 20\nORDER BY average_rating DESC\nLIMIT 1",
+    "10. Top 10 movies by keyword count": "SELECT\n    m.title,\n    COUNT(DISTINCT mk.keyword_id) AS keyword_count\nFROM movies AS m\nJOIN movie_keywords AS mk ON m.movie_id = mk.movie_id\nGROUP BY m.movie_id, m.title\nORDER BY keyword_count DESC\nLIMIT 10"
+  }
+}
